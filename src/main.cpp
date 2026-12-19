@@ -1,85 +1,81 @@
-#include <Arduino.h>
+
 #include <MeMegaPi.h>
-#include <MeBluetooth.h>
 
+// MegaPi input pins
+const int PIN_FORWARD  = A6;
+const int PIN_BACKWARD = A7;
+const int PIN_LEFT     = A8;
+const int PIN_RIGHT    = A9;
 
-
-
-
+// Motor connections
 MeMegaPiDCMotor motor1(PORT2A);
 MeMegaPiDCMotor motor2(PORT2B);
 
+// Movement settings
+const int DRIVE_SPEED = 160;
+const int TURN_SPEED = 90;
 
-const int motorSpeed_initial = 150; // Maximum speed for the motors
-const int motorSpeed_attack = 255;
-int chosenSpeed = motorSpeed_initial; // Maximum speed for the motors in autonomous mode
-void moveForward(int speed) {
-  motor1.run(speed);
-  motor2.run(speed);
+// Motor control
+void setMotors(int leftSpeed, int rightSpeed) {
+  leftSpeed = constrain(leftSpeed, -255, 255);
+  rightSpeed = constrain(rightSpeed, -255, 255);
+
+  motor1.run(leftSpeed);
+  motor2.run(rightSpeed);
 }
 
-
-void moveBackward(int speed) {
-  motor1.run(-speed);
-  motor2.run(-speed);
+void stopMotors() {
+  motor1.run(0);
+  motor2.run(0);
 }
-
-
-void moveLeft(int speed) {
-  motor1.run(-speed);
-  motor2.run(speed);
-}
-
-
-
-void moveRight(int speed) {
-  motor1.run(speed);
-  motor2.run(-speed);
-}
-
-
 
 void setup() {
-  Serial3.begin(115200);
-  // put your setup code here, to run once:
-  
+
+  pinMode(PIN_FORWARD, INPUT);
+  pinMode(PIN_BACKWARD, INPUT);
+  pinMode(PIN_LEFT, INPUT);
+  pinMode(PIN_RIGHT, INPUT);
+
+  stopMotors();
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-  if (Serial3.available()) {
-    char command = Serial3.read();
-    
-    switch (command) {
-      case 'A':
-        chosenSpeed = motorSpeed_attack;
-        break;
-      case 'I':
-        chosenSpeed = motorSpeed_initial;
-        break;
-    
-      case 'F':
-        moveForward(chosenSpeed);
-        break;
-      case 'B':
-        moveBackward(chosenSpeed);
-        break;
-      case 'L':
-        moveLeft(chosenSpeed);
-        break;
-      case 'R':
-        moveRight(chosenSpeed);
-        break;
-      case 'S':
-        motor1.stop();
-        motor2.stop();
-        break;
-      default:
-        // Unknown command, stop the motors
-        
-        break;
-    }
+
+  // Read ESP32 signals
+  bool forwardPressed = digitalRead(PIN_FORWARD);
+  bool backwardPressed = digitalRead(PIN_BACKWARD);
+  bool leftPressed = digitalRead(PIN_LEFT);
+  bool rightPressed = digitalRead(PIN_RIGHT);
+
+  // Calculate forward/backward movement
+  int throttle = 0;
+
+  if (forwardPressed && !backwardPressed) {
+    throttle = DRIVE_SPEED;
+  }
+  else if (backwardPressed && !forwardPressed) {
+    throttle = -DRIVE_SPEED;
+  }
+
+  // Calculate turning movement
+  int steering = 0;
+
+  if (leftPressed && !rightPressed) {
+    steering = TURN_SPEED;
+  }
+  else if (rightPressed && !leftPressed) {
+    steering = -TURN_SPEED;
+  }
+
+  // Combine throttle and steering
+  int leftMotorSpeed = throttle - steering;
+  int rightMotorSpeed = throttle + steering;
+
+  // Apply motor speeds
+  if (throttle == 0 && steering == 0) {
+    stopMotors();
+  }
+  else {
+    setMotors(leftMotorSpeed, rightMotorSpeed);
   }
 }
-
-// put function definitions here:
